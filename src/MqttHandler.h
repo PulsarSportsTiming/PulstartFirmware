@@ -19,6 +19,7 @@ extern const char* topicRunEvents;
 void broadcastOutputCommand(char cmd);
 void broadcastRsEdge(const char* topic, bool isHigh);
 void broadcastRunEvent(const char* eventName, uint32_t runMicros, const char* info = nullptr);
+void broadcastLaneStartEvent(bool isLeftLane, const char* payload);
 void handleMqttMessage(const char* topic, const byte* payload, unsigned int length);
 void mqttCallback(char* topic, byte* payload, unsigned int length);
 

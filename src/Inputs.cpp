@@ -34,17 +34,17 @@ static inline void IRAM_ATTR captureRightInputState(uint32_t nowMicros) {
 }
 
 void setupInputs() {
-    pinMode(leftPreStagePin, INPUT_PULLUP);
-    pinMode(leftStageLockPin, INPUT_PULLUP);
-    pinMode(leftStagePin, INPUT_PULLUP);
-    pinMode(leftGuardAPin, INPUT_PULLUP);
-    pinMode(leftGuardBPin, INPUT_PULLUP);
+    pinMode(leftPreStagePin, INPUT);
+    pinMode(leftStageLockPin, INPUT);
+    pinMode(leftStagePin, INPUT);
+    pinMode(leftGuardAPin, INPUT);
+    pinMode(leftGuardBPin, INPUT);
 
-    pinMode(rightPreStagePin, INPUT_PULLUP);
-    pinMode(rightStageLockPin, INPUT_PULLUP);
-    pinMode(rightStagePin, INPUT_PULLUP);
-    pinMode(rightGuardAPin, INPUT_PULLUP);
-    pinMode(rightGuardBPin, INPUT_PULLUP);
+    pinMode(rightPreStagePin, INPUT);
+    pinMode(rightStageLockPin, INPUT);
+    pinMode(rightStagePin, INPUT);
+    pinMode(rightGuardAPin, INPUT);
+    pinMode(rightGuardBPin, INPUT);
 
     pinMode(rsPresent, INPUT_PULLUP);
     pinMode(rsAuto, INPUT_PULLUP);

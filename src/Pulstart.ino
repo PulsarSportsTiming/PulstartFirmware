@@ -51,8 +51,14 @@ bool leftFaultedBeforeGreen = false;
 bool rightFaultedBeforeGreen = false;
 bool leftEmptyLaneFoulActive = false;
 bool rightEmptyLaneFoulActive = false;
+bool leftSequenceStartedSinceReady = false;
+bool rightSequenceStartedSinceReady = false;
+bool leftLaneStartEventSent = false;
+bool rightLaneStartEventSent = false;
 bool postRunActive = false;
 uint32_t postRunStartMillis = 0;
+bool runStartPulseActive = false;
+uint32_t runStartPulseStartMillis = 0;
 
 bool lastLeftStageActive = false;
 bool lastRightStageActive = false;
@@ -62,6 +68,7 @@ volatile bool sequenceTickDue = false;
 esp_timer_handle_t sequenceTickTimer = nullptr;
 
 constexpr uint32_t postRunDelayMs = 5000;
+constexpr uint32_t runStartPulseDurationMs = 1000;
 
 static void resetRunState();
 
@@ -88,6 +95,13 @@ void applyEngageState(bool engaged, const char* reason) {
     systemEngaged = engaged;
     runArmed = engaged;
     setReadyLamp(engaged);
+
+    if (engaged) {
+        leftSequenceStartedSinceReady = false;
+        rightSequenceStartedSinceReady = false;
+        leftLaneStartEventSent = false;
+        rightLaneStartEventSent = false;
+    }
 
     if (reason != nullptr) {
         broadcastRunEvent(engaged ? "engaged" : "disengaged", micros(), reason);
@@ -181,7 +195,6 @@ static void transitionToPostRun() {
     postRunActive = true;
     postRunStartMillis = millis();
     stopSequenceTickTimer();
-    digitalWrite(runStartPin, LOW);
     char info[64];
     snprintf(info, sizeof(info), "Lf=%d,Rf=%d", leftFaultedBeforeGreen, rightFaultedBeforeGreen);
     broadcastRunEvent("run_complete", micros(), info);
@@ -202,6 +215,7 @@ void cancelActiveRun(const char* reason) {
     refreshStageIndicatorsFromInputs();
     setReadyLamp(false);
     digitalWrite(runStartPin, LOW);
+    runStartPulseActive = false;
     resetRunState();
 
     if (reason != nullptr) {
@@ -344,6 +358,25 @@ void loop() {
         leftStageActive = leftState.stage && (!leftState.guardA || !leftState.guardB);
         rightStageActive = rightState.stage && (!rightState.guardA || !rightState.guardB);
 
+        if (lastLeftStageActive && !leftStageActive && leftSequenceStartedSinceReady && !leftLaneStartEventSent) {
+            if (!leftState.stage) {
+                broadcastLaneStartEvent(true, "Stage");
+                leftLaneStartEventSent = true;
+            } else if (leftState.guardA && leftState.guardB) {
+                broadcastLaneStartEvent(true, "Guard");
+                leftLaneStartEventSent = true;
+            }
+        }
+        if (lastRightStageActive && !rightStageActive && rightSequenceStartedSinceReady && !rightLaneStartEventSent) {
+            if (!rightState.stage) {
+                broadcastLaneStartEvent(false, "Stage");
+                rightLaneStartEventSent = true;
+            } else if (rightState.guardA && rightState.guardB) {
+                broadcastLaneStartEvent(false, "Guard");
+                rightLaneStartEventSent = true;
+            }
+        }
+
         if (sequenceActive) {
             if (leftSequenceStarted && !leftSequenceCompleted && !leftGreenReached && lastLeftStageActive && !leftStageActive) {
                 leftFaultedBeforeGreen = true;
@@ -392,6 +425,12 @@ void loop() {
         rightFaultedBeforeGreen = false;
         leftEmptyLaneFoulActive = false;
         rightEmptyLaneFoulActive = false;
+        if (leftSequenceStarted) {
+            leftSequenceStartedSinceReady = true;
+        }
+        if (rightSequenceStarted) {
+            rightSequenceStartedSinceReady = true;
+        }
 
         const bool leftEmptyLaneFoul = runConfigSetup.foulInEmpty && !leftStageActive && rightSequenceStarted;
         const bool rightEmptyLaneFoul = runConfigSetup.foulInEmpty && !rightStageActive && leftSequenceStarted;
@@ -430,6 +469,8 @@ void loop() {
         }
 
         digitalWrite(runStartPin, HIGH);
+        runStartPulseActive = true;
+        runStartPulseStartMillis = millis();
         sequenceTickDue = true;
         scheduleNextSequenceTick();
         char info[64];
@@ -440,6 +481,11 @@ void loop() {
         if (!leftSequenceStarted && !rightSequenceStarted) {
             transitionToPostRun();
         }
+    }
+
+    if (runStartPulseActive && (millis() - runStartPulseStartMillis >= runStartPulseDurationMs)) {
+        digitalWrite(runStartPin, LOW);
+        runStartPulseActive = false;
     }
 
     if (sequenceActive && sequenceTickDue) {

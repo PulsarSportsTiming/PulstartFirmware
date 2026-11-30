@@ -18,6 +18,8 @@ const char* topicRunConfigReset = "runconfig/reset";
 const char* topicTreeOutputs    = "treeserver/outputs";
 const char* topicPulstartTest   = "pulstart/test";
 const char* topicRunEvents      = "treeserver/run/events";
+const char* topicLaneStartLeft  = "lanestart/left";
+const char* topicLaneStartRight = "lanestart/right";
 
 static byte _mac[6];
 
@@ -132,6 +134,14 @@ void broadcastRunEvent(const char* eventName, uint32_t runMicros, const char* in
              static_cast<unsigned long>(runMicros),
              safeInfo);
     mqttClient.publish(topicRunEvents, payload);
+}
+
+void broadcastLaneStartEvent(bool isLeftLane, const char* payload) {
+    if (Ethernet.linkStatus() != LinkON || !mqttClient.connected() || payload == nullptr) {
+        return;
+    }
+
+    mqttClient.publish(isLeftLane ? topicLaneStartLeft : topicLaneStartRight, payload);
 }
 
 // -------------------
